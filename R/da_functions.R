@@ -1,7 +1,7 @@
 # Differential-abundance functions
 # 
-# These functions are used by da_case/01_da.R (PD vs Control) and have been
-# generalized so they can be leveraged by other DA analyses.
+# These functions are used by da_case/01_da.R (PD vs Control) and da_carrier/02_da.R
+# (variant carriers vs non-carriers), and are generalized so other DA analyses can use them.
 # This file should be sourced after config.R, as some defaults below read the config.
 #
 # Functions:
@@ -108,8 +108,11 @@ report_plate_balance <- function(meta, group_col = "phenotype_clean", group_labe
 #                the SVA null model, so SVA cannot remove their effects.
 #   plate        "none", "covariate" (PlateID added to the model) or "sva"
 #                (surrogate variables estimated and added); default PLATE_CORRECTION.
+#   coef         coefficient to report, if not paste0(term, level), e.g. an
+#                interaction such as "carrierCarrier:phenotype_cleanPD".
 fit_da <- function(se, term = "phenotype_clean", level = "PD",
-                   covariates = DA_COVARIATES, plate = PLATE_CORRECTION) {
+                   covariates = DA_COVARIATES, plate = PLATE_CORRECTION,
+                   coef = paste0(term, level)) {
   meta <- as.data.frame(colData(se))
   expr <- assay(se, "npq")
   form <- paste("~", term, "+", paste(covariates, collapse = " + "))
@@ -130,7 +133,7 @@ fit_da <- function(se, term = "phenotype_clean", level = "PD",
   }
   stopifnot(nrow(design) == ncol(expr))   # a dropped row here means NA covariates
 
-  coef_name <- paste0(term, level)
+  coef_name <- coef
   if (!coef_name %in% colnames(design))
     stop("Coefficient '", coef_name, "' not in the design: ",
          paste(colnames(design), collapse = ", "))

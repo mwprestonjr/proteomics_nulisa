@@ -20,6 +20,7 @@ The pipeline is split into modules. Each has its own folder of numbered scripts,
 | `R/da_functions.R` | Shared differential-abundance functions |
 | `preprocessing/` | Load, filter and annotate each cohort's NULISA data ([README](preprocessing/README.md)) |
 | `da_case/` | PD vs Control differential abundance, QC and meta-analysis ([README](da_case/README.md)) |
+| `da_carrier/` | LRRK2 / GBA1 variant carriers vs non-carriers ([README](da_carrier/README.md)) |
 | `tools/` | Input checks and run-to-run comparison |
 | `Makefile` | Shared make settings and entry points; includes each module's rules |
 
@@ -32,6 +33,7 @@ Run with `make` from the repo root. Results go to `PROJECT_DIR` in `config.R`; `
 ```
 make                 # preprocessing, then case-control DA per cohort and meta-analysis
 make preprocessing   # preprocessing only
+make carrier         # carrier analysis for the genotyped cohorts (CARRIER_COHORTS)
 make help            # settings, their defaults and the current results folder
 ```
 
@@ -45,6 +47,7 @@ Results mirror the modules:
 <OUT>/preprocessing/<cohort>/{load_filter, merge_metadata, sc_drift}
 <OUT>/da_case/<cohort>/{da_<plate>, qc_<plate>}
 <OUT>/da_case/meta/{DA_all_cohorts_combined_<model>.csv, meta_<model>, interaction}
+<OUT>/da_carrier/<cohort>/{carrier_status, da_<plate>/<comparison>}
 <OUT>/.stamps, <OUT>/logs
 ```
 

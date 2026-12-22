@@ -2,6 +2,7 @@
 #
 #   make                 preprocessing, then case-control DA (per cohort) and meta-analysis
 #   make preprocessing   preprocessing only
+#   make carrier         carrier analysis (da_carrier) for the genotyped cohorts
 #   make help            print commands and settings
 #
 # Results are saved to PROJECT_DIR in config.R; set OUT=<dir> to override.
@@ -78,19 +79,23 @@ run_r = mkdir -p $(STAMP) $(LOG) && echo ">> $(3)" && \
 # Module rules
 include preprocessing/preprocessing.mk
 include da_case/da_case.mk
+include da_carrier/da_carrier.mk
 
 # Entry points
 .DEFAULT_GOAL := all
-.PHONY: all preprocessing help
+.PHONY: all preprocessing carrier help
 
 all: $(CASE_DONE)
 
 preprocessing: $(PREPROCESSING_DONE)
 
+carrier: $(CARRIER_DONE)
+
 help:
 	@echo 'Usage (from the repo root):'
 	@echo '  make                 preprocessing, then case-control DA per cohort and meta-analysis'
 	@echo '  make preprocessing   preprocessing only'
+	@echo '  make carrier         carrier analysis (da_carrier) for the genotyped cohorts'
 	@echo '  make help            this message'
 	@echo ''
 	@echo 'Settings (add to the command, e.g. make JOBS=2):'
@@ -99,6 +104,7 @@ help:
 	@echo '  JOBS             steps run at once (default $(JOBS))'
 	@echo '  COHORTS          cohorts for preprocessing and per-cohort DA (default: $(COHORTS))'
 	@echo '  COHORTS_ADJ      cohorts also run with a plate covariate (default: $(COHORTS_ADJ))'
+	@echo '  CARRIER_COHORTS  cohorts for make carrier (default: $(CARRIER_COHORTS))'
 	@echo ''
 	@echo 'Only out-of-date steps run; stamps can be removed to re-run with `make`.'
 	@echo '  Re-run everything:     rm -rf <OUT>/.stamps'

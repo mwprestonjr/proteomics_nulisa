@@ -4,8 +4,10 @@
 # By hand: COHORT=p118 Rscript tools/check_inputs.R
 
 source("config.R")   # run from the repo root
+source("da_carrier/carrier_config.R")   # PPMI_CURATED_FILE
 
 paths <- c(
+  if (COHORT == "p_ppmi") PPMI_CURATED_FILE,
   file.path(NPQ_DIR, NPQ_FILE),
   file.path(DATA_DIR, MASTER_KEY_FILE),
   file.path(DATA_DIR, VARIANT_REPORT_FILE),
