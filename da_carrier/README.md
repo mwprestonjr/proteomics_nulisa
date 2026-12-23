@@ -12,6 +12,8 @@ COHORT=p118 PLATE_CORRECTION=covariate Rscript da_carrier/02_da.R  # one script 
 | `01_carrier_status.R` | per cohort | Carrier status per donor and comparison from the GP2 R12 variant report; variant inventory | `carrier_status/` (`SE_CARRIER`) |
 | `02_da.R` | per cohort and plate model | DA per comparison, with secondary fits and hypothesis targets | `da_<plate>/<comparison>/`, `da_<plate>/carrier_DA_summary.csv` |
 
+Carriers of every variant in the R12 report across the cohorts (one row per variant: total carriers, homozygous, PD / Control, sex, per cohort): `Rscript tools/carrier_counts.R [results_dir] [cohorts]`, e.g. `Rscript tools/carrier_counts.R "" p118,p136,p149,p_ppmi`. Writes `<OUT>/da_carrier/carrier_counts_by_variant.csv`.
+
 Cohorts: `CARRIER_COHORTS` in `da_carrier.mk` (default p118, p136, p149 and PPMI as a replication cohort). ELPD and Nigeria-PD are not genotyped in R12; NTUH (p121) is left out because its carriers are confounded with plate (NTUH is modeled without a plate term). `<plate>` follows the da_case rule: `plate_none` for every cohort, plus `plate_adj` for cohorts in `PLATE_ADJ_COHORTS`.
 
 ## Model
