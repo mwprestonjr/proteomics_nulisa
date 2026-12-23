@@ -11,7 +11,7 @@ COHORT=p118 PLATE_CORRECTION=covariate Rscript da_carrier/02_da.R  # one script 
 |---|---|---|---|
 | `01_carrier_status.R` | per cohort | Carrier status per donor and comparison from the GP2 R12 variant report; variant inventory | `carrier_status/` (`SE_CARRIER`) |
 | `02_da.R` | per cohort and plate model | DA per comparison, with secondary fits and hypothesis targets | `da_<plate>/<comparison>/`, `da_<plate>/carrier_DA_summary.csv` |
-| `03_meta.R` | once | Pool discovery cohorts per comparison, PPMI alongside as replication; reporting tiers; forest plots | `<OUT>/da_carrier/meta/` |
+| `03_meta.R` | once | Pool discovery cohorts per comparison, PPMI alongside as replication; reporting tiers; forest plots | `<OUT>/da_carrier/meta/{tables, figures}/` |
 
 Carriers of every variant in the R12 report across the cohorts (one row per variant: total carriers, homozygous, PD / Control, sex, per cohort): `Rscript tools/carrier_counts.R [results_dir] [cohorts]`, e.g. `Rscript tools/carrier_counts.R "" p118,p136,p149,p_ppmi`. Writes `<OUT>/da_carrier/carrier_counts_by_variant.csv`.
 
@@ -33,7 +33,7 @@ NPQ ~ carrier + phenotype + age + sex (+ plate) (+ cohort extras: p118 study; PP
 - **Comparisons:** each LRRK2 and GBA1 variant class separately (LRRK2_risk, LRRK2_path; GBA1_severe, GBA1_N409S, GBA1_risk, GBA1_rs3115534), and combined per gene (LRRK2_any, GBA1_any). Order set by `CARRIER_REPORT_ORDER`.
 - **Cohorts:** discovery cohorts (`CARRIER_DISCOVERY_COHORTS`: p118, p136, p149) are pooled per comparison with random effects (REML; fixed effect alongside). With one discovery cohort, that cohort's estimate is reported (k = 1). PPMI (`CARRIER_REPLICATION_COHORTS`) is reported next to the pooled estimate, not pooled; comparisons that only PPMI can support (LRRK2_path, GBA1_N409S) are reported as replication-only.
 - **Tiers:** primary = the gene's own protein (nominal p); secondary = its other pathway targets (`HYPOTHESIS_TARGETS`, BH within the set); exploratory = rest of the panel (BH across the panel). `replicated` = significant in discovery and same direction in PPMI at p < 0.05.
-- **Outputs:** `report_table.csv` (every primary and secondary target, plus exploratory targets significant in discovery or PPMI), `meta_results.csv` (all targets), `cohort_estimates.csv` (per cohort, with within-PD estimates and carrier counts), `forest_<gene>.png` (cis target across comparisons and cohorts).
+- **Outputs:** in `meta/tables/`: `report_table.csv` (every primary and secondary target, plus exploratory targets significant in discovery or PPMI), `meta_results.csv` (all targets), `cohort_estimates.csv` (per cohort, with within-PD estimates and carrier counts); in `meta/figures/`: `forest_<gene>.png` (cis target across comparisons and cohorts), `forest_sig_<comparison>.png` (every target significant in discovery or PPMI for that comparison, by tier).
 
 ## Inputs
 

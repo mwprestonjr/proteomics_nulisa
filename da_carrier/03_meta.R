@@ -8,14 +8,18 @@
 #              A comparison found in one discovery cohort only is reported as that
 #              cohort's estimate (k = 1, method "single cohort").
 #
-# Output (CARRIER_META_DIR):
+# Output (CARRIER_META_DIR): tables/ and figures/
+#   tables/
 #   cohort_estimates.csv   per comparison x target x cohort: estimate, within-PD
 #                          estimate, QC flags, carrier counts
 #   meta_results.csv       per comparison x target: pooled discovery estimate, tier,
 #                          FDR, replication estimate
 #   report_table.csv       the rows to report: every primary and secondary target, and
 #                          exploratory targets significant in discovery or replication
+#   figures/
 #   forest_<gene>.png      cis target across comparisons and cohorts
+#   forest_sig_<comparison>.png  every significant target of one comparison (discovery
+#                          or replication FDR < FDR_THRESHOLD), per cohort and pooled
 
 
 
@@ -27,7 +31,9 @@ options(width = 250)
 source("config.R")
 source("da_carrier/carrier_config.R")
 
-dir.create(CARRIER_META_DIR, showWarnings = FALSE, recursive = TRUE)
+TABLE_DIR  <- file.path(CARRIER_META_DIR, "tables")
+FIGURE_DIR <- file.path(CARRIER_META_DIR, "figures")
+for (d in c(TABLE_DIR, FIGURE_DIR)) dir.create(d, showWarnings = FALSE, recursive = TRUE)
 
 panel   <- "Neuro220"
 cohorts <- c(CARRIER_DISCOVERY_COHORTS, CARRIER_REPLICATION_COHORTS)
@@ -66,7 +72,7 @@ est <- map_dfr(cohorts, read_cohort) %>%
            TRUE                                                                ~ "exploratory")) %>%
   relocate(group, gene, Target, tier, cohort, role, plate_model)
 
-write.csv(est, file.path(CARRIER_META_DIR, "cohort_estimates.csv"), row.names = FALSE)
+write.csv(est, file.path(TABLE_DIR, "cohort_estimates.csv"), row.names = FALSE)
 
 cat("\nComparisons run, carriers (PD/Control):\n")
 print(as.data.frame(est %>% distinct(group, cohort, n_carrier, n_carrier_PD, n_carrier_Control) %>%
@@ -147,14 +153,14 @@ meta <- est %>% distinct(group, gene, Target, tier) %>%
   arrange(group, tier, P) %>%
   mutate(group = as.character(group), tier = as.character(tier))
 
-write.csv(meta, file.path(CARRIER_META_DIR, "meta_results.csv"), row.names = FALSE)
+write.csv(meta, file.path(TABLE_DIR, "meta_results.csv"), row.names = FALSE)
 
 report <- meta %>%
   filter(tier != "exploratory" | sig_discovery %in% TRUE | sig_replication %in% TRUE) %>%
   select(group, gene, tier, Target, evidence, k, cohorts, logFC, ci_lb, ci_ub, P, FDR_tier, I2,
          rep_n_carrier, rep_logFC, rep_P, rep_FDR_tier, rep_logFC_inPD, rep_P_inPD,
          replicated, reportable_all, robust_all)
-write.csv(report, file.path(CARRIER_META_DIR, "report_table.csv"), row.names = FALSE)
+write.csv(report, file.path(TABLE_DIR, "report_table.csv"), row.names = FALSE)
 
 cat("\nPrimary and secondary targets, and significant exploratory targets",
     "(discovery pooled; replication alongside):\n")
@@ -200,12 +206,60 @@ forest <- function(g_gene) {
          subtitle = "log2 fold change, carriers vs non-carriers (per allele for dosage), 95% CI",
          x = "log2 fold change", y = NULL, color = NULL, shape = NULL) +
     theme_bw(base_size = 11) + theme(legend.position = "bottom")
-  out <- file.path(CARRIER_META_DIR, paste0("forest_", g_gene, ".png"))
+  out <- file.path(FIGURE_DIR, paste0("forest_", g_gene, ".png"))
   ggsave(out, p, width = 8, height = 1.5 + 0.3 * nlevels(d$row), dpi = 150)
+  cat("Saved:", out, "\n")
+}
+
+# 5. Forest plot per comparison: every significant target (any tier), grouped by tier.
+#    Labels give the tier's FDR (primary: nominal p) for the estimate it was tested on:
+#    the pooled estimate if k > 1, else the single discovery cohort; and replication.
+forest_sig <- function(g) {
+  sig <- meta %>% filter(group == g, sig_discovery %in% TRUE | sig_replication %in% TRUE)
+  if (nrow(sig) == 0) return(invisible(NULL))
+  rows_cohort <- est %>% filter(group == g, Target %in% sig$Target) %>%
+    left_join(sig %>% select(Target, FDR_tier, rep_FDR_tier), by = "Target") %>%
+    transmute(Target, tier, label = cohort, role, logFC,
+              lo = logFC - qnorm(0.975) * SE, hi = logFC + qnorm(0.975) * SE,
+              fdr = ifelse(role == "replication", rep_FDR_tier, ifelse(sig$k[match(Target, sig$Target)] == 1, FDR_tier, NA)),
+              n = n_carrier)
+  rows_pool <- sig %>% filter(k > 1) %>%
+    transmute(Target, tier, label = "pooled", role = "pooled", logFC, lo = ci_lb, hi = ci_ub,
+              fdr = FDR_tier, n = NA)
+  d <- bind_rows(rows_cohort, rows_pool) %>%
+    left_join(sig %>% transmute(Target, order_t = rank(coalesce(P, rep_P), ties.method = "first")), by = "Target") %>%
+    mutate(tier = factor(tier, c("primary", "secondary", "exploratory")),
+           order_r = match(role, c("discovery", "pooled", "replication"))) %>%
+    arrange(tier, order_t, order_r, label) %>%
+    # primary is a single test, so its value is labelled p; other tiers FDR
+    mutate(row = paste0(Target, "  ", label,
+                        ifelse(is.na(fdr), "", sprintf(" (%s %.2g)", ifelse(tier == "primary", "p", "FDR"), fdr))),
+           row = factor(row, rev(unique(row))))
+  n_txt <- est %>% filter(group == g) %>% distinct(cohort, n_carrier, n_carrier_PD, n_carrier_Control) %>%
+    mutate(cohort = factor(cohort, cohorts)) %>% arrange(cohort) %>%
+    with(paste0(cohort, ": ", n_carrier, " carriers (", n_carrier_PD, " PD, ",
+                n_carrier_Control, " Control)", collapse = "\n"))
+
+  p <- ggplot(d, aes(x = logFC, y = row, color = role)) +
+    geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+    geom_errorbar(aes(xmin = lo, xmax = hi), width = 0.25, orientation = "y") +
+    geom_point(aes(shape = role), size = 2.5) +
+    facet_grid(tier ~ ., scales = "free_y", space = "free_y") +
+    scale_shape_manual(values = c(discovery = 16, pooled = 18, replication = 17)) +
+    scale_color_manual(values = c(discovery = "grey20", pooled = "#1f77b4", replication = "#d62728")) +
+    labs(title = paste0("Significant targets: ", g),
+         subtitle = paste0(n_txt, "\nlog2 fold change, carriers vs non-carriers",
+                           if (identical(CARRIER_GROUPS[[g]]$coding, "dosage")) " (per allele)" else "",
+                           ", 95% CI"),
+         x = "log2 fold change", y = NULL, color = NULL, shape = NULL) +
+    theme_bw(base_size = 11) + theme(legend.position = "bottom", strip.text.y = element_text(angle = 0))
+  out <- file.path(FIGURE_DIR, paste0("forest_sig_", g, ".png"))
+  ggsave(out, p, width = 8.5, height = 1.8 + 0.2 * n_distinct(d$label) + 0.3 * nlevels(d$row), dpi = 150)
   cat("Saved:", out, "\n")
 }
 
 cat("\n")
 walk(unique(map_chr(CARRIER_GROUPS[groups], "gene")), forest)
-cat("Saved:", file.path(CARRIER_META_DIR, c("cohort_estimates.csv", "meta_results.csv", "report_table.csv")),
+walk(groups, forest_sig)
+cat("Saved:", file.path(TABLE_DIR, c("cohort_estimates.csv", "meta_results.csv", "report_table.csv")),
     sep = "\n  ")
