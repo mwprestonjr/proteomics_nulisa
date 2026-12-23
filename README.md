@@ -48,6 +48,7 @@ Results mirror the modules:
 <OUT>/da_case/<cohort>/{da_<plate>, qc_<plate>}
 <OUT>/da_case/meta/{DA_all_cohorts_combined_<model>.csv, meta_<model>, interaction}
 <OUT>/da_carrier/<cohort>/{carrier_status, da_<plate>/<comparison>}
+<OUT>/da_carrier/meta/{report_table.csv, meta_results.csv, cohort_estimates.csv, forest_<gene>.png}
 <OUT>/.stamps, <OUT>/logs
 ```
 

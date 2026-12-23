@@ -1,13 +1,18 @@
-# Config for the da_carrier module (01 carrier status, 02 DA)
+# Config for the da_carrier module (01 carrier status, 02 DA, 03 meta-analysis)
 # Source after config.R. Kept separate so that changing the carrier comparisons
 # does not mark preprocessing or da_case as out of date.
 
 # --- Results folders ---------------------------------------------------------
 #   da_carrier/<cohort>/carrier_status    (not plate-model specific)
 #   da_carrier/<cohort>/da_<plate>/<comparison>
+#   da_carrier/meta                       (across cohorts)
 CARRIER_STATUS_DIR <- file.path(module_dir("da_carrier"), "carrier_status")
 SE_CARRIER         <- file.path(CARRIER_STATUS_DIR, paste0("se_", COHORT, "_Neuro220_with_carriers.rds"))
-CARRIER_DA_DIR     <- file.path(module_dir("da_carrier"), paste0("da", PLATE_SUFFIX))
+# carrier DA for any cohort and plate suffix (03 reads every cohort)
+carrier_da_dir <- function(plate_suffix = PLATE_SUFFIX, cohort = COHORT)
+  file.path(module_dir("da_carrier", cohort), paste0("da", plate_suffix))
+CARRIER_DA_DIR     <- carrier_da_dir()
+CARRIER_META_DIR   <- file.path(PROJECT_DIR, "da_carrier", "meta")
 
 
 # --- Carrier comparisons -----------------------------------------------------
@@ -33,6 +38,12 @@ CARRIER_GROUPS <- list(
                     variants = c("LRRK2_Gly2385Arg", "LRRK2_Arg1628Pro")),   # East Asian risk
   LRRK2_path = list(gene = "LRRK2", coding = "carrier", cis_target = "LRRK2",
                     variants = c("LRRK2_Gly2019Ser", "LRRK2_Arg1441Gly", "LRRK2_Arg1441Cys",
+                                 "LRRK2_Arg1441His", "LRRK2_Tyr1699Cys", "LRRK2_Ile2020Thr",
+                                 "LRRK2_Asn1437His")),
+  # LRRK2 risk and pathogenic variants together (reported alongside the two classes)
+  LRRK2_any  = list(gene = "LRRK2", coding = "carrier", cis_target = "LRRK2",
+                    variants = c("LRRK2_Gly2385Arg", "LRRK2_Arg1628Pro",
+                                 "LRRK2_Gly2019Ser", "LRRK2_Arg1441Gly", "LRRK2_Arg1441Cys",
                                  "LRRK2_Arg1441His", "LRRK2_Tyr1699Cys", "LRRK2_Ile2020Thr",
                                  "LRRK2_Asn1437His")),
   # GBA1: rs3115534 is ignored (its carriers count as non-carriers) in every
@@ -102,3 +113,21 @@ HYPOTHESIS_TARGETS <- list(
 # seen only in controls; with SITE, 1 (GBA). Residual inflation remains (lambda ~2.3),
 # so prefer the within-PD (*_inPD) estimates for PPMI.
 CARRIER_EXTRA_COVARIATES <- list(p118 = "study", p_ppmi = c("study", "SITE"))
+
+
+# --- Meta-analysis (03) ------------------------------------------------------
+# Discovery cohorts are pooled per comparison (random effects, REML, with the fixed
+# effect alongside); replication cohorts are reported next to the pooled estimate,
+# not pooled. Each cohort is read at its plate rule (plate covariate for
+# PLATE_ADJ_COHORTS, none otherwise), as in da_case. NTUH (p121) is left out:
+# its carriers are confounded with plate.
+CARRIER_DISCOVERY_COHORTS   <- c("p118", "p136", "p149")
+CARRIER_REPLICATION_COHORTS <- c("p_ppmi")
+
+# Reporting tiers, per comparison:
+#   primary      the cis target (CARRIER_GROUPS$cis_target): one test, nominal p
+#   secondary    the other HYPOTHESIS_TARGETS of the gene: BH within that set
+#   exploratory  the rest of the panel: BH across the panel
+# Order of comparisons in the forest plots and tables (separate classes, then combined)
+CARRIER_REPORT_ORDER <- c("LRRK2_risk", "LRRK2_path", "LRRK2_any",
+                          "GBA1_severe", "GBA1_N409S", "GBA1_risk", "GBA1_rs3115534", "GBA1_any")
